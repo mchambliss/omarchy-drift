@@ -5,7 +5,7 @@ SELF=$(readlink -f "${BASH_SOURCE[0]}")
 ROOT=$(dirname "$(dirname "$SELF")")
 LIB=$ROOT/lib/omarchy-drift
 SHARE=$ROOT/share/omarchy-drift
-VERSION=0.1.1
+VERSION=0.1.2
 
 # shellcheck source=lib/omarchy-drift/common.sh
 source "$LIB/common.sh"
@@ -19,6 +19,7 @@ Usage: omarchy-drift <command> [options]
 Setup
   setup                 Create the catalog and settings, and install the update and login hooks
   uninstall [--purge]   Remove the hooks (--purge also deletes saved state)
+  update [--check]      Update a git-checkout install and refresh the hooks
   doctor [--no-agent]   Check tools, catalog, hooks and the AI agent
 
 Day to day
@@ -45,7 +46,7 @@ case $command_name in
   record) source "$LIB/record.sh"; cmd_record "$@" ;;
   summarize) source "$LIB/check.sh"; source "$LIB/agent.sh"; source "$LIB/summarize.sh"; cmd_summarize "$@" ;;
   review|report) source "$LIB/agent.sh"; source "$LIB/review.sh"; "cmd_$command_name" "$@" ;;
-  init|setup|uninstall|doctor) source "$LIB/check.sh"; source "$LIB/agent.sh"; source "$LIB/setup.sh"; "cmd_$command_name" "$@" ;;
+  init|setup|uninstall|doctor|update) source "$LIB/check.sh"; source "$LIB/agent.sh"; source "$LIB/setup.sh"; "cmd_$command_name" "$@" ;;
   version|--version|-V) echo "omarchy-drift $VERSION" ;;
   help|-h|--help) usage ;;
   *) echo "omarchy-drift: unknown command '$command_name'" >&2; usage >&2; exit 2 ;;

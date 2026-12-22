@@ -45,7 +45,9 @@ cd omarchy-drift
 This installs `omarchy-drift` into `~/.local/bin`, creates
 `~/.config/omarchy-drift/` with an empty catalog and settings, and adds
 `post-update` and `post-boot` hooks in `~/.config/omarchy/hooks/`.
-Use `./install.sh --link` to run from the checkout so `git pull` updates it.
+Use `./install.sh --link` to run from the checkout, then `omarchy-drift update`
+pulls new versions and refreshes the hooks (`--check` only looks). Nothing
+updates on its own or checks the network during `omarchy update`.
 `omarchy-drift doctor` checks that everything works, including the agent.
 
 ## Record your customizations

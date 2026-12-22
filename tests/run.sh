@@ -308,6 +308,37 @@ printf 'hl.config({ cursor = { no_warps = true } })\n' >"$HOME/.config/hypr/look
 drift status >"$T/out" 2>&1
 expect "restoring the change clears it" contains "$T/out" "ok           Cursor"
 
+echo "# update"
+G=(git -c user.name=test -c user.email=test@example.invalid -c init.defaultBranch=main)
+cp -R "$REPO" "$T/origin"
+rm -rf "$T/origin/.git"
+"${G[@]}" -C "$T/origin" init -q
+"${G[@]}" -C "$T/origin" add -A
+"${G[@]}" -C "$T/origin" commit -qm "initial"
+"${G[@]}" clone -q "$T/origin" "$T/install"
+UP=$T/install/bin/omarchy-drift
+"$UP" update >"$T/out" 2>&1
+expect "an up-to-date checkout says so" contains "$T/out" "is up to date."
+sed -i 's/^VERSION=.*/VERSION=9.9.9/' "$T/origin/bin/omarchy-drift"
+"${G[@]}" -C "$T/origin" commit -qam "Release 9.9.9"
+"$UP" update --check >"$T/out" 2>&1
+expect "--check lists the new commit" contains "$T/out" "Release 9.9.9"
+expect "--check changes nothing" bash -c "! grep -q 9.9.9 '$T/install/bin/omarchy-drift'"
+"$UP" update >"$T/out" 2>&1
+expect "update pulls the new version" contains "$T/out" "omarchy-drift 9.9.9."
+expect "and refreshes the hooks to point at it" contains "$HOOKS/post-update.d/omarchy-drift" "$T/install/bin/omarchy-drift"
+expect "it reports the hook refresh" contains "$T/out" "The hooks were refreshed too."
+echo "# local edit" >>"$T/install/bin/omarchy-drift"
+sed -i 's/^VERSION=.*/VERSION=10.0.0/' "$T/origin/bin/omarchy-drift"
+"${G[@]}" -C "$T/origin" commit -qam "Release 10"
+"$UP" update >"$T/out" 2>&1
+expect "local changes block the update" test $? -ne 0
+expect "with an explanation" contains "$T/out" "could not fast-forward"
+"$REPO/install.sh" --prefix "$T/copy" --no-setup >/dev/null 2>&1
+"$T/copy/bin/omarchy-drift" update >"$T/out" 2>&1
+expect "a copied install explains how to update" contains "$T/out" "is a copy. Update your clone with git pull"
+drift setup >/dev/null 2>&1
+
 echo "# uninstall"
 drift uninstall --purge >/dev/null 2>&1
 expect "uninstall removes the hooks" test ! -e "$HOOKS/post-update.d/omarchy-drift" -a ! -e "$HOOKS/post-boot.d/omarchy-drift"

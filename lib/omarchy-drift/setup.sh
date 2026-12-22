@@ -112,3 +112,58 @@ cmd_doctor() {
   fi
   [[ $ok == true ]]
 }
+
+update_usage() {
+  cat <<'USAGE'
+Usage: omarchy-drift update [--check]
+
+Update an install that runs from a git checkout (./install.sh --link) with
+git pull --ff-only, then refresh the hooks. --check only says whether an
+update is available. Copied and packaged installs are updated the way they
+were installed.
+USAGE
+}
+
+cmd_update() {
+  local check=false before after branch upstream behind hooks_before hooks_after
+  case ${1:-} in
+    --check) check=true ;;
+    -h|--help) update_usage; return ;;
+    "") ;;
+    *) die "update: unknown option $1" ;;
+  esac
+
+  if ! git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    case $ROOT in
+      /usr|/usr/*) echo "omarchy-drift was installed by a package; omarchy update keeps it current." ;;
+      *) echo "omarchy-drift in $ROOT is a copy. Update your clone with git pull, then run ./install.sh there again." ;;
+    esac
+    return 0
+  fi
+
+  branch=$(git -C "$ROOT" symbolic-ref --short -q HEAD) || die "$ROOT is not on a branch; check it out to update"
+  upstream=$(git -C "$ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) ||
+    die "branch $branch in $ROOT doesn't track a remote branch"
+  git -C "$ROOT" fetch -q || die "could not reach the remote for $ROOT"
+  behind=$(git -C "$ROOT" rev-list --count "HEAD..$upstream")
+  if ((behind == 0)); then
+    echo "omarchy-drift $VERSION is up to date."
+    return 0
+  fi
+  echo "$behind new commit(s) on $upstream:"
+  git -C "$ROOT" --no-pager log --format='  %h %s' "HEAD..$upstream"
+  [[ $check == true ]] && { echo "Run omarchy-drift update to install them."; return 0; }
+
+  before=$(git -C "$ROOT" rev-parse --short HEAD)
+  git -C "$ROOT" pull -q --ff-only ||
+    die "could not fast-forward $ROOT (local changes or a diverged branch); resolve it there with git"
+  after=$(git -C "$ROOT" rev-parse --short HEAD)
+
+  hooks_before=$(cat "$HOOK_ROOT"/*/omarchy-drift 2>/dev/null | sha256sum)
+  # The new code does the refresh, so hooks match the version just pulled.
+  "$SELF" setup >/dev/null 2>&1 || echo "Warning: refreshing the hooks failed; run omarchy-drift setup"
+  hooks_after=$(cat "$HOOK_ROOT"/*/omarchy-drift 2>/dev/null | sha256sum)
+  echo "Updated $before -> $after: $("$SELF" --version)."
+  [[ $hooks_before != "$hooks_after" ]] && echo "The hooks were refreshed too."
+  return 0
+}
