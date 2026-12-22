@@ -1,0 +1,7 @@
+external-sources=true
+source-path=SCRIPTDIR/..
+source-path=SCRIPTDIR
+# Backticks in report text are Markdown, not command substitution.
+disable=SC2016
+# Command files are sourced by name at runtime and linted on their own.
+disable=SC1091

@@ -1,0 +1,17 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq jq patch shellcheck
+      - name: Lint
+        run: shellcheck -x bin/omarchy-drift lib/omarchy-drift/*.sh install.sh tests/run.sh
+      - name: Test
+        run: bash tests/run.sh

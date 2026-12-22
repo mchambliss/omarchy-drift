@@ -1,0 +1,10 @@
+{
+  "agent": "auto",
+  "timeout_seconds": 120,
+  "models": {
+    "claude": "haiku",
+    "codex": "",
+    "agy": ""
+  },
+  "review_dir": ""
+}

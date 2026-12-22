@@ -1,0 +1,52 @@
+#!/bin/bash
+set -uo pipefail
+
+SELF=$(readlink -f "${BASH_SOURCE[0]}")
+ROOT=$(dirname "$(dirname "$SELF")")
+LIB=$ROOT/lib/omarchy-drift
+SHARE=$ROOT/share/omarchy-drift
+VERSION=0.1.0
+
+# shellcheck source=lib/omarchy-drift/common.sh
+source "$LIB/common.sh"
+
+usage() {
+  cat <<USAGE
+omarchy-drift $VERSION: notice when an Omarchy update changes code you've customized.
+
+Usage: omarchy-drift <command> [options]
+
+Setup
+  setup                 Create the catalog and settings, and install the update and login hooks
+  uninstall [--purge]   Remove the hooks (--purge also deletes saved state)
+  doctor [--no-agent]   Check tools, catalog, hooks and the AI agent
+
+Day to day
+  status [--json]       Show each customization on this machine and whether upstream changed
+  report                Show the report from the last check that found changes
+  review                Open an AI agent session to work through the changes
+
+Catalog
+  record <id> [options] Add or update a customization (see: omarchy-drift record --help)
+  accept [id...]        Make the current upstream files the new baseline
+
+Automation
+  check [--hook post-update|post-boot|manual] [--foreground] [--simulate <dir>]
+
+Config:  $CONFIG
+State:   $STATE
+USAGE
+}
+
+command_name=${1:-help}
+(($#)) && shift
+case $command_name in
+  check|status|accept) source "$LIB/check.sh"; "cmd_$command_name" "$@" ;;
+  record) source "$LIB/record.sh"; cmd_record "$@" ;;
+  summarize) source "$LIB/check.sh"; source "$LIB/agent.sh"; source "$LIB/summarize.sh"; cmd_summarize "$@" ;;
+  review|report) source "$LIB/agent.sh"; source "$LIB/review.sh"; "cmd_$command_name" "$@" ;;
+  init|setup|uninstall|doctor) source "$LIB/check.sh"; source "$LIB/agent.sh"; source "$LIB/setup.sh"; "cmd_$command_name" "$@" ;;
+  version|--version|-V) echo "omarchy-drift $VERSION" ;;
+  help|-h|--help) usage ;;
+  *) echo "omarchy-drift: unknown command '$command_name'" >&2; usage >&2; exit 2 ;;
+esac
