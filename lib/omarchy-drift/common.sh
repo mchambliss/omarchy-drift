@@ -112,6 +112,13 @@ entries_json() {
     '[.customizations[]? | select((.hosts // []) as $h | ($h | length) == 0 or ($h | index($host)))]' "$CATALOG"
 }
 
+# Names the hostnames the catalog does list when none of its entries match this one,
+# which is what a renamed machine looks like.
+other_hosts() {
+  [[ $(entries_json | jq length) == 0 ]] || return 1
+  jq -er '[.customizations[]?.hosts // [] | .[]] | unique | select(length > 0) | join(", ")' "$CATALOG" 2>/dev/null
+}
+
 # Writes through a linked catalog, so a copy kept in a dotfiles repo stays the only one.
 write_catalog() {
   local tmp=$1

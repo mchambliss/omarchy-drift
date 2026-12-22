@@ -62,7 +62,7 @@ cmd_uninstall() {
 }
 
 cmd_doctor() {
-  local ok=true tool h agent rc work
+  local ok=true tool h agent rc work others
   mark() { if [[ $1 == ok ]]; then printf '  ok    %s\n' "$2"; else printf '  %-5s %s\n' "$1" "$2"; [[ $1 == FAIL ]] && ok=false; fi; }
 
   echo "Tools"
@@ -79,6 +79,9 @@ cmd_doctor() {
   echo "Catalog"
   if catalog_ok; then
     mark ok "$(tilde "$CATALOG"): $(entries_json | jq length) customization(s) on $HOST"
+    if others=$(other_hosts); then
+      mark warn "nothing is watched on $HOST; entries name only: $others. If this machine was renamed, replace the old name in each entry's hosts."
+    fi
   else
     mark FAIL "$(tilde "$CATALOG") is missing or invalid (run: omarchy-drift setup)"
   fi

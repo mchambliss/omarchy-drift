@@ -186,7 +186,7 @@ cmd_check() {
 }
 
 cmd_status() {
-  local json=false entries result version base
+  local json=false entries result version base others
   [[ ${1:-} == --json ]] && json=true
   [[ -r $CATALOG ]] || die "no catalog yet; run: omarchy-drift setup"
   catalog_ok || die "$CATALOG is not a valid catalog"
@@ -199,6 +199,11 @@ cmd_status() {
   printf 'Omarchy %s (baseline %s, recorded %s) on %s\n\n' "$version" "$base" \
     "$(jq -r '.baseline.recorded // "?"' "$CATALOG")" "$HOST"
   if [[ $(jq length <<<"$entries") == 0 ]]; then
+    if others=$(other_hosts); then
+      echo "Nothing is watched on $HOST: the catalog's entries name only $others."
+      echo "If this machine was renamed, replace the old name in each entry's hosts in $(tilde "$CATALOG")."
+      return
+    fi
     echo "No customizations recorded for this machine. Add one with: omarchy-drift record --help"
     return
   fi

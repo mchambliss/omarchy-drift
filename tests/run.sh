@@ -339,6 +339,21 @@ expect "with an explanation" contains "$T/out" "could not fast-forward"
 expect "a copied install explains how to update" contains "$T/out" "is a copy. Update your clone with git pull"
 drift setup >/dev/null 2>&1
 
+echo "# renamed machine"
+cp "$CONFIG/catalog.json" "$T/catalog.keep"
+jq '.customizations |= map(select(.hosts))' "$T/catalog.keep" >"$CONFIG/catalog.json"
+OMARCHY_DRIFT_HOSTNAME=renamed drift doctor --no-agent >"$T/out" 2>&1
+rc=$?
+expect "doctor warns when no entry names this host" contains "$T/out" "nothing is watched on renamed; entries name only: otherhost, testhost"
+expect "but still passes" test "$rc" -eq 0
+OMARCHY_DRIFT_HOSTNAME=renamed drift status >"$T/out" 2>&1
+expect "status says the same instead of 'no customizations'" contains "$T/out" "If this machine was renamed"
+drift doctor --no-agent >"$T/out" 2>&1
+cp "$T/catalog.keep" "$CONFIG/catalog.json"
+expect "no warning on a matching host" bash -c "! grep -q 'nothing is watched' '$T/out'"
+OMARCHY_DRIFT_HOSTNAME=renamed drift doctor --no-agent >"$T/out" 2>&1
+expect "an entry for every machine still counts" bash -c "! grep -q 'nothing is watched' '$T/out'"
+
 echo "# uninstall"
 drift uninstall --purge >/dev/null 2>&1
 expect "uninstall removes the hooks" test ! -e "$HOOKS/post-update.d/omarchy-drift" -a ! -e "$HOOKS/post-boot.d/omarchy-drift"
