@@ -22,8 +22,9 @@ die() {
 }
 
 use_color() {
-  [[ -z ${NO_COLOR:-} && ${TERM:-} != dumb ]] || return 1
-  [[ ${OMARCHY_DRIFT_COLOR:-} == always || -t 1 ]]
+  [[ -z ${NO_COLOR:-} ]] || return 1
+  [[ ${OMARCHY_DRIFT_COLOR:-} == always ]] && return 0
+  [[ ${TERM:-} != dumb && -t 1 ]]
 }
 
 # Gradient stops: a flame for changes found, neon green for all clear.

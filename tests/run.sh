@@ -23,6 +23,7 @@ for tool in "${TOOLS[@]}"; do
 done
 
 export HOME=$T/home
+export TERM=xterm-256color
 export PATH=$T/fake:$T/sandbox
 export OMARCHY_PATH=$T/omarchy
 export OMARCHY_DRIFT_HOSTNAME=testhost
@@ -104,6 +105,8 @@ expect "all clear starts in neon green" bash -c "grep -q \$'\\e\\[1;38;2;120;192
 expect "and ends in the last neon stop" bash -c "grep -q \$'\\e\\[1;38;2;192;232;72m\\.' '$T/out'"
 COLORTERM='' OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
 expect "256-color fallback without truecolor" bash -c "grep -q \$'\\e\\[1;38;5;107mO' '$T/out'"
+TERM=dumb OMARCHY_DRIFT_COLOR=always COLORTERM=truecolor drift check --hook post-update >"$T/out" 2>&1
+expect "forcing color overrides TERM=dumb" bash -c "grep -q \$'\\e\\[1;38;2;120;192;48mO' '$T/out'"
 NO_COLOR=1 OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
 expect "NO_COLOR wins" bash -c "! grep -q \$'\\e' '$T/out'"
 expect "baseline copies are kept" test -f "$STATE/baseline/shell/plugins/bar/widgets/Tray.qml"
