@@ -94,11 +94,20 @@ omarchy-drift accept    # once you're done: make the current upstream the new ba
 Agents run headless with no tools for the summary, and with their normal
 permission prompts for review sessions.
 
-## Keeping the catalog in dotfiles
+## One catalog per machine, or shared
 
-The catalog is plain JSON. Link `~/.config/omarchy-drift/catalog.json` (and
-`patches/`) from your dotfiles repo; omarchy-drift writes through the link,
-starts review sessions in that repo, and reminds you to commit.
+By default each machine keeps its own catalog, and that's the safer choice
+when your machines differ. The catalog records hashes of the Omarchy files on
+the machine that recorded them. A machine on another Omarchy version, or with
+different customizations, would compare against the wrong baseline and report
+changes that aren't really there.
+
+If your machines run the same Omarchy version with the same customizations,
+you can share one catalog through a dotfiles repo instead. Link
+`~/.config/omarchy-drift/catalog.json` (and `patches/`) from the repo;
+omarchy-drift writes through the link, starts review sessions in that repo,
+and reminds you to commit. Use `--this-host` for changes that belong on only
+one machine, and `accept` on one machine at a time, committing in between.
 
 ## Test without an update
 
