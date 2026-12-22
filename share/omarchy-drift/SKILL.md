@@ -1,6 +1,6 @@
 ---
 name: omarchy-drift
-description: Review Omarchy updates that changed upstream code the user has customized, and record new customizations in the omarchy-drift catalog. Use after `omarchy update` or an omarchy-drift notification, when a customized widget, binding or Hyprland behavior stops working, when asked "did the update break anything" or "check my customizations", and whenever you customize Omarchy for the user (record it).
+description: Record every Omarchy customization in the omarchy-drift catalog, and review Omarchy updates that changed the code those customizations depend on. Use whenever you change the user's Omarchy setup (keybindings, Hyprland config, shell plugins and widgets, anything in ~/.config/hypr or ~/.config/omarchy, overrides of Omarchy scripts), alongside the omarchy skill, to record the change in the same turn. Also use after `omarchy update` or an omarchy-drift notification, when a customization stops working, or when asked "did the update break anything" or "check my customizations".
 ---
 
 # omarchy-drift

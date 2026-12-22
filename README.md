@@ -57,7 +57,10 @@ cd omarchy-drift
 
 This installs `omarchy-drift` into `~/.local/bin`, creates
 `~/.config/omarchy-drift/` with an empty catalog and settings, and adds
-`post-update` and `post-boot` hooks in `~/.config/omarchy/hooks/`.
+`post-update` and `post-boot` hooks in `~/.config/omarchy/hooks/`. It also links
+its skill into the skills folder of each agent you have (`~/.claude`,
+`~/.codex`, `~/.gemini/config`, `~/.agents`), so agents know to record what they
+customize. If you add an agent later, run `omarchy-drift setup` again.
 Use `./install.sh --link` to run from the checkout, then `omarchy-drift update`
 pulls new versions and refreshes the hooks (`--check` only looks). Nothing
 updates on its own or checks the network during `omarchy update`.
@@ -89,8 +92,9 @@ omarchy-drift record window-memory --title "Remember window sizes" \
 - `--this-host` limits an entry to the current machine.
 
 Paths are relative to `/usr/share/omarchy` unless absolute. Easier still:
-ask your AI agent to make the customization and record it. The bundled skill
-(`share/omarchy-drift/SKILL.md`) tells it how.
+ask your AI agent to make the customization. The skill that setup links tells it
+to record the change, and how. Agents decide for themselves when to load a
+skill, so if one forgets, ask it to record the change with omarchy-drift.
 
 ## After an update
 
@@ -143,7 +147,7 @@ suite (`tests/run.sh`) runs entirely in a temporary home with fake agents.
 ## Uninstall
 
 ```sh
-./install.sh --uninstall   # removes hooks and files; keeps your catalog
+./install.sh --uninstall   # removes hooks, skill links and files; keeps your catalog
 ```
 
 ## License

@@ -5,7 +5,7 @@ SELF=$(readlink -f "${BASH_SOURCE[0]}")
 ROOT=$(dirname "$(dirname "$SELF")")
 LIB=$ROOT/lib/omarchy-drift
 SHARE=$ROOT/share/omarchy-drift
-VERSION=0.1.3
+VERSION=0.1.4
 
 # shellcheck source=lib/omarchy-drift/common.sh
 source "$LIB/common.sh"
@@ -17,10 +17,10 @@ omarchy-drift $VERSION: notice when an Omarchy update changes code you've custom
 Usage: omarchy-drift <command> [options]
 
 Setup
-  setup                 Create the catalog and settings, and install the update and login hooks
-  uninstall [--purge]   Remove the hooks (--purge also deletes saved state)
+  setup                 Create the catalog and settings, install the hooks and link the agent skill
+  uninstall [--purge]   Remove the hooks and skill links (--purge also deletes saved state)
   update [--check]      Update a git-checkout install and refresh the hooks
-  doctor [--no-agent]   Check tools, catalog, hooks and the AI agent
+  doctor [--no-agent]   Check tools, catalog, hooks, skill and the AI agent
 
 Day to day
   status [--json]       Show each customization on this machine and whether upstream changed

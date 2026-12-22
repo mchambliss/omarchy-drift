@@ -14,6 +14,33 @@ exit 0
 EOF
 }
 
+# The skills folder of every agent that has a config folder; the same ones Omarchy links its skills into.
+skill_dirs() {
+  local dir
+  for dir in "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini/config" "$HOME/.agents"; do
+    [[ -d $dir ]] && echo "$dir/skills"
+  done
+}
+
+# True for a link made by this or another omarchy-drift install, even one that's gone.
+our_skill_link() {
+  [[ -L $1 && $(readlink "$1") == */share/omarchy-drift ]]
+}
+
+link_skills() {
+  local dir link
+  while read -r dir; do
+    link=$dir/omarchy-drift
+    if [[ -e $link || -L $link ]] && ! our_skill_link "$link"; then
+      echo "Skill: $link (kept; not made by omarchy-drift)"
+    elif mkdir -p "$dir" && ln -sfn "$SHARE" "$link"; then
+      echo "Skill: $link"
+    else
+      echo "Warning: could not link the skill into $dir" >&2
+    fi
+  done < <(skill_dirs)
+}
+
 cmd_init() {
   mkdir -p "$CONFIG" || die "cannot create $CONFIG"
   if [[ -e $CATALOG ]]; then
@@ -45,16 +72,21 @@ cmd_setup() {
     echo "Hook: $HOOK_ROOT/$h.d/omarchy-drift"
   done
   rm -rf "$tmp"
+  link_skills
   catalog_ok && drift >/dev/null 2>&1
   printf '\nAgent for summaries: %s (change "agent" in %s)\n' "$(agent_name)" "$(tilde "$SETTINGS")"
   printf 'Record a customization with: omarchy-drift record --help\n'
 }
 
 cmd_uninstall() {
-  local h
+  local h dir link
   for h in "${HOOKS[@]}"; do
     rm -f "$HOOK_ROOT/$h.d/omarchy-drift" && echo "Removed hook: $HOOK_ROOT/$h.d/omarchy-drift"
   done
+  while read -r dir; do
+    link=$dir/omarchy-drift
+    our_skill_link "$link" && rm -f "$link" && echo "Removed skill: $link"
+  done < <(skill_dirs)
   if [[ ${1:-} == --purge ]]; then
     rm -rf "$STATE" && echo "Removed state: $STATE"
   fi
@@ -62,7 +94,7 @@ cmd_uninstall() {
 }
 
 cmd_doctor() {
-  local ok=true tool h agent rc work others
+  local ok=true tool h agent rc work others dir link found=false
   mark() { if [[ $1 == ok ]]; then printf '  ok    %s\n' "$2"; else printf '  %-5s %s\n' "$1" "$2"; [[ $1 == FAIL ]] && ok=false; fi; }
 
   echo "Tools"
@@ -94,6 +126,19 @@ cmd_doctor() {
     if [[ -f $HOOK_ROOT/$h.d/omarchy-drift ]]; then mark ok "$h"; else mark FAIL "$h hook missing (run: omarchy-drift setup)"; fi
   done
   if [[ -r $STATE/log ]]; then mark ok "last run: $(tail -1 "$STATE/log")"; fi
+
+  echo "Skill"
+  while read -r dir; do
+    found=true link=$dir/omarchy-drift
+    if [[ -r $link/SKILL.md && $(readlink -f "$link") == "$SHARE" ]]; then
+      mark ok "$(tilde "$link")"
+    elif [[ -e $link || -L $link ]] && ! our_skill_link "$link"; then
+      mark warn "$(tilde "$link") was not made by omarchy-drift, so it was left alone"
+    else
+      mark warn "$(tilde "$link") is missing or out of date (run: omarchy-drift setup)"
+    fi
+  done < <(skill_dirs)
+  [[ $found == true ]] || mark warn "no agent folders found; run omarchy-drift setup after installing an agent"
 
   echo "Agent"
   agent=$(agent_name)

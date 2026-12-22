@@ -52,6 +52,10 @@ printf '#!/bin/bash\necho hook\n' >"$OMARCHY_PATH/bin/omarchy-hook"
 mkdir -p "$HOME/.config/omarchy/plugins/me.tray"
 sed 's/drawerOpen: false/drawerOpen: true/' "$OMARCHY_PATH/shell/plugins/bar/widgets/Tray.qml" >"$HOME/.config/omarchy/plugins/me.tray/Tray.qml"
 
+mkdir -p "$HOME/.claude" "$HOME/.codex/skills" "$HOME/.agents/skills/omarchy-drift"
+ln -s /elsewhere/share/omarchy-drift "$HOME/.codex/skills/omarchy-drift"
+echo mine >"$HOME/.agents/skills/omarchy-drift/SKILL.md"
+
 echo "# setup"
 drift setup >"$T/out" 2>&1
 expect "setup exits 0" test $? -eq 0
@@ -59,12 +63,28 @@ expect "setup creates the catalog" jq -e '.schema == 1 and .customizations == []
 expect "setup creates settings with agent auto" jq -e '.agent == "auto"' "$CONFIG/settings.json"
 expect "setup installs both hooks, executable" test -x "$HOOKS/post-update.d/omarchy-drift" -a -x "$HOOKS/post-boot.d/omarchy-drift"
 expect "hooks call this binary by absolute path" contains "$HOOKS/post-update.d/omarchy-drift" "$BIN"
+expect "setup links the skill where the agent finds it" contains "$HOME/.claude/skills/omarchy-drift/SKILL.md" "name: omarchy-drift"
+expect "a stale omarchy-drift link is replaced" test "$(readlink "$HOME/.codex/skills/omarchy-drift")" == "$REPO/share/omarchy-drift"
+expect "a skill folder of your own is kept" contains "$HOME/.agents/skills/omarchy-drift/SKILL.md" "mine"
+expect "and setup says so" contains "$T/out" "$HOME/.agents/skills/omarchy-drift (kept"
+expect "agents that aren't there get no folder" test ! -e "$HOME/.gemini"
 echo '{"agent":"claude"}' >"$CONFIG/settings.json"
 drift setup >/dev/null 2>&1
+expect "setup again doesn't nest links" test ! -e "$REPO/share/omarchy-drift/omarchy-drift"
 expect "setup again keeps existing settings" jq -e '.agent == "claude"' "$CONFIG/settings.json"
 echo '{"agent":"none"}' >"$CONFIG/settings.json"
 drift doctor --no-agent >"$T/out" 2>&1
 expect "doctor passes after setup" test $? -eq 0
+expect "doctor finds the skill" contains "$T/out" "ok    ~/.claude/skills/omarchy-drift"
+expect "doctor points out a skill that isn't ours" contains "$T/out" "warn  ~/.agents/skills/omarchy-drift was not made by omarchy-drift"
+rm "$HOME/.claude/skills/omarchy-drift"
+ln -s /elsewhere/mine "$HOME/.claude/skills/omarchy-drift"
+drift setup >/dev/null 2>&1
+expect "someone else's link is kept" test "$(readlink "$HOME/.claude/skills/omarchy-drift")" == /elsewhere/mine
+rm "$HOME/.claude/skills/omarchy-drift"
+drift doctor --no-agent >"$T/out2" 2>&1
+expect "doctor notices a missing link" contains "$T/out2" "/.claude/skills/omarchy-drift is missing or out of date"
+drift setup >/dev/null 2>&1
 expect "doctor lists the agent" contains "$T/out" "none: reports are written without an AI summary"
 
 echo "# record"
@@ -327,6 +347,7 @@ expect "--check changes nothing" bash -c "! grep -q 9.9.9 '$T/install/bin/omarch
 "$UP" update >"$T/out" 2>&1
 expect "update pulls the new version" contains "$T/out" "omarchy-drift 9.9.9."
 expect "and refreshes the hooks to point at it" contains "$HOOKS/post-update.d/omarchy-drift" "$T/install/bin/omarchy-drift"
+expect "and the skill link too" test "$(readlink "$HOME/.claude/skills/omarchy-drift")" == "$T/install/share/omarchy-drift"
 expect "it reports the hook refresh" contains "$T/out" "The hooks were refreshed too."
 echo "# local edit" >>"$T/install/bin/omarchy-drift"
 sed -i 's/^VERSION=.*/VERSION=10.0.0/' "$T/origin/bin/omarchy-drift"
@@ -357,6 +378,8 @@ expect "an entry for every machine still counts" bash -c "! grep -q 'nothing is 
 echo "# uninstall"
 drift uninstall --purge >/dev/null 2>&1
 expect "uninstall removes the hooks" test ! -e "$HOOKS/post-update.d/omarchy-drift" -a ! -e "$HOOKS/post-boot.d/omarchy-drift"
+expect "uninstall removes the skill links" test ! -L "$HOME/.claude/skills/omarchy-drift" -a ! -L "$HOME/.codex/skills/omarchy-drift"
+expect "but not a skill folder of your own" test -f "$HOME/.agents/skills/omarchy-drift/SKILL.md"
 expect "--purge removes state" test ! -e "$STATE"
 expect "the catalog is kept" test -f "$T/dotfiles/catalog.json"
 
