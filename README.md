@@ -10,7 +10,8 @@ Know when an Omarchy update changes something you've customized.
 causing other problems when you run updates? omarchy-drift runs a quick check
 after every update (via Omarchy's post-update hook), comparing the new upstream
 code against a local catalog that your agent (or you) maintains. If something
-you depend on changed, an AI agent summarizes it for you.
+you depend on changed, an AI agent summarizes it and, when you click the
+notification, offers to help you fix it.
 
 **Note**: This has been slopped together, but it seems to work great so far. It
 might miss changes, but it should never break anything.
