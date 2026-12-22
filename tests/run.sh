@@ -100,7 +100,7 @@ expect "check exits 0" test $? -eq 0
 expect "check says nothing changed" contains "$T/out" "no customized upstream files changed"
 expect "baseline copies are kept" test -f "$STATE/baseline/shell/plugins/bar/widgets/Tray.qml"
 drift status >"$T/out" 2>&1
-expect "status shows ok" contains "$T/out" "ok         Tray"
+expect "status shows ok" contains "$T/out" "ok           Tray"
 expect "status leaves out other machines' entries" bash -c "! grep -q 'Other machine' '$T/out'"
 
 echo "# check, upstream changed"
@@ -118,8 +118,8 @@ expect "a report is written" contains "$STATE/report.md" "2 customized area(s) c
 expect "the report says the AI summary is off" contains "$STATE/report.md" "AI summary is off (agent: none)."
 expect "diffs come from the baseline copy" contains "$STATE/diffs.md" "+  line nineteen"
 drift status >"$T/out" 2>&1
-expect "status marks the broken one" contains "$T/out" "BROKEN     Window memory"
-expect "status marks the changed one" contains "$T/out" "changed    Tray"
+expect "status marks the broken one" contains "$T/out" "BROKEN       Window memory"
+expect "status marks the changed one" contains "$T/out" "changed      Tray"
 
 echo "# repeated checks"
 drift check --hook post-update >"$T/out" 2>&1

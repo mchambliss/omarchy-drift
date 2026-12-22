@@ -202,10 +202,10 @@ cmd_status() {
   jq -r --argjson d "$result" '.[] | . as $e | ($d | map(select(.id == $e.id)) | first) as $x |
     if $x == null then
       if (.upstream.files // {} | length) == 0 and (.upstream.markers // [] | map(select(.file)) | length) == 0
-      then "  untracked  \(.short // .title)" else "  ok         \(.short // .title)" end
+      then "  not watched  \(.short // .title)" else "  ok           \(.short // .title)" end
     elif ($x.missing_markers | length) > 0 or ($x.missing_files | length) > 0 or ($x.patch == "does not apply")
-    then "  BROKEN     \(.short // .title)"
-    else "  changed    \(.short // .title)" end' <<<"$entries"
+    then "  BROKEN       \(.short // .title)"
+    else "  changed      \(.short // .title)" end' <<<"$entries"
   jq -r '.[] | "\n\(.short):"
     , (.changed_files[] | "    changed: \(.)")
     , (.missing_files[] | "    gone: \(.)")
