@@ -11,8 +11,10 @@ may be absolute or relative to $OMARCHY_PATH (/usr/share/omarchy).
   --short <text>            Short name for notifications
   --why <text>              Why it exists; helps the AI summary judge impact
   --upstream <path>         An Omarchy file it overrides or relies on (repeatable)
-  --marker <path>=<text>    Text that must stay in an Omarchy file, such as a
-                            setting name or tag it assumes (repeatable)
+  --marker <path>=<text>    Text that must stay in a file (repeatable): in an
+                            Omarchy file, a setting name or tag your change
+                            assumes; in your own file (~/...), the change
+                            itself, so a reset is noticed
   --patch <upstream>=<copy> Your edited copy of an upstream file; saves the diff
                             so it can be tested against new upstream versions
   --file <path>             Your file that holds the change (repeatable)
@@ -32,7 +34,7 @@ upstream_rel() {
   path=$(expand_home "$1")
   case $path in
     "$OMARCHY_PATH"/*) printf '%s' "${path#"$OMARCHY_PATH"/}" ;;
-    *) printf '%s' "$path" ;;
+    *) tilde "$path" ;;
   esac
 }
 

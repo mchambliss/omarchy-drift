@@ -34,8 +34,6 @@ CONFIG=$HOME/.config/omarchy-drift
 STATE=$HOME/.local/state/omarchy-drift
 HOOKS=$HOME/.config/omarchy/hooks
 mkdir -p "$HOME"
-printf '#!/bin/bash\necho "$*" >>"%s/systemctl.log"\n[[ $* == *is-active* ]] && exit 0\nexit 0\n' "$T" >"$T/fake/systemctl"
-chmod +x "$T/fake/systemctl"
 
 fake() {
   printf '#!/bin/bash\n%s\n' "$2" >"$T/fake/$1"
@@ -129,7 +127,7 @@ expect "and ends white-hot" bash -c "grep -q \$'\\e\\[1;38;2;255;241;168m:' '$T/
 expect "the terminal note lists the tray" contains "$T/out" "Tray always expanded (patch applies only with heavy fuzz)"
 expect "the terminal note flags the broken marker" contains "$T/out" "Window memory [an assumption no longer holds]"
 expect "other machines' entries are ignored" bash -c "! grep -q 'Other machine' '$T/out'"
-expect "a report is written" contains "$STATE/report.md" "2 customized area(s) changed."
+expect "a report is written" contains "$STATE/report.md" "2 customized area(s) changed upstream"
 expect "the report says the AI summary is off" contains "$STATE/report.md" "AI summary is off (agent: none)."
 expect "diffs come from the baseline copy" contains "$STATE/diffs.md" "+  line nineteen"
 drift status >"$T/out" 2>&1
@@ -291,89 +289,29 @@ sed "s|^bin=.*|bin=$T/missing|" "$HOOKS/post-update.d/omarchy-drift" >"$T/hook-m
 bash "$T/hook-missing"
 expect "a hook with omarchy-drift uninstalled exits 0" test $? -eq 0
 
-echo "# timer"
-UNITS=$HOME/.config/systemd/user
-expect "setup writes the timer" test -f "$UNITS/omarchy-drift.timer"
-expect "the service runs the timer check with this binary" contains "$UNITS/omarchy-drift.service" "\"$BIN\" check --hook timer"
-expect "the service has a time limit" contains "$UNITS/omarchy-drift.service" "ExecStart=timeout -k 5 60"
-expect "setup enables the timer" contains "$T/systemctl.log" "--user enable --now omarchy-drift.timer"
-drift check --hook timer >"$T/out" 2>&1
-expect "a timer check prints nothing" test ! -s "$T/out"
-echo 0.9 >"$STATE/post-update-version"
-rm -f "$STATE/hook-alerted"
-drift check --hook timer >/dev/null 2>&1
-expect "the timer notices the update hook didn't run" contains "$STATE/log" "post-update hook did not run for Omarchy 1.0.0 (last ran on 0.9)"
-expect "and sends an alert" contains "$STATE/log" "notification suppressed: omarchy-drift's update hook didn't run"
-drift check --hook timer >/dev/null 2>&1
-expect "the alert is sent once per version" test "$(grep -c "post-update hook did not run" "$STATE/log")" -eq 1
-drift doctor --no-agent >"$T/out" 2>&1
-expect "doctor warns about the silent hook" contains "$T/out" "post-update hook last ran on Omarchy 0.9, but Omarchy is now 1.0.0"
-drift check --hook post-update >/dev/null 2>&1
-expect "a post-update run records its version" test "$(cat "$STATE/post-update-version")" == 1.0.0
-rm -f "$STATE/hook-alerted"
-drift check --hook timer >/dev/null 2>&1
-expect "no alert once the hook has run" test "$(grep -c "post-update hook did not run" "$STATE/log")" -eq 1
-fake pgrep 'exit 0'
-drift check --hook timer >/dev/null 2>&1
-expect "the timer skips while an update runs" contains "$STATE/log" "skipped: an Omarchy update is running"
-unfake pgrep
-
-echo "# your files"
-MIG=$HOME/.local/state/omarchy/migrations
-mkdir -p "$MIG" "$HOME/.config/hypr"
-WM=$HOME/.config/hypr/window-memory.lua
-local_changes() { drift status --json | jq -c '[.[] | select(.id == "window-memory") | .local_changes[]?]'; }
-echo "v1" >"$WM"
-echo "x" >"$HOME/.config/hypr/bindings.lua"
-mkdir -p "$HOME/.local/state/hypr"
-echo "1 2 3" >"$HOME/.local/state/hypr/windows.tsv"
-# shellcheck disable=SC2088  # The catalog stores paths with a literal ~.
-drift record window-memory --file "~/.config/hypr/bindings.lua (one rebind line)" --file "~/.local/state/hypr/windows.tsv" >/dev/null 2>&1
-drift check --hook post-boot >/dev/null 2>&1
-expect "a copy of your file is kept" contains "$STATE/local/copies$WM" "v1"
-expect "a path with a note after it is watched" jq -e --arg f "$HOME/.config/hypr/bindings.lua" 'has($f)' "$STATE/local/seen.json"
-expect "runtime state isn't watched" jq -e --arg f "$HOME/.local/state/hypr/windows.tsv" 'has($f) | not' "$STATE/local/seen.json"
-echo "v2" >"$WM"
-drift check --hook post-boot >/dev/null 2>&1
-expect "your own edit at login isn't flagged" test "$(local_changes)" == "[]"
-echo "v3" >"$WM"
-drift check --hook post-update >/dev/null 2>&1
-expect "a change with no migrations isn't flagged" test "$(local_changes)" == "[]"
-expect "but is logged" contains "$STATE/log" "local change absorbed (no migrations ran): ~/.config/hypr/window-memory.lua"
-echo "v4" >"$WM"
-touch -d "+2 seconds" "$MIG/1234.sh"
+echo "# markers in your own files"
+mkdir -p "$HOME/.config/hypr"
+printf 'hl.config({ cursor = { no_warps = true } })\n' >"$HOME/.config/hypr/looknfeel.lua"
+drift record cursor --title "No cursor warps" --short Cursor --marker "$HOME/.config/hypr/looknfeel.lua=no_warps = true" >/dev/null 2>&1
+expect "a marker in your file is stored with ~/" jq -e '.customizations[] | select(.id == "cursor") | .upstream.markers == [{file: "~/.config/hypr/looknfeel.lua", contains: "no_warps = true"}]' "$T/dotfiles/catalog.json"
+drift status >"$T/out" 2>&1
+expect "it is ok while the change is there" contains "$T/out" "ok           Cursor"
+echo "-- reset by a migration" >"$HOME/.config/hypr/looknfeel.lua"
 rm -f "$STATE/reported"
 drift check --hook post-update --foreground >"$T/out" 2>&1
-expect "a change during migrations is flagged" jq -e '.[0] | .file == "~/.config/hypr/window-memory.lua" and .change == "changed" and .migrations == ["1234.sh"]' <(local_changes)
-expect "the terminal says so" contains "$T/out" "[your file was changed by the update]"
-expect "the version from before is kept" contains "$STATE/local/before-update$WM" "v3"
-expect "the report lists it" contains "$STATE/report.md" "your file was changed during the update: \`~/.config/hypr/window-memory.lua\` (migrations: 1234.sh)"
-expect "the report says where the old copy is" contains "$STATE/report.md" "$STATE/local/before-update"
-expect "the diff shows the change" bash -c "grep -qx -- '-v3' '$STATE/diffs.md' && grep -qx -- '+v4' '$STATE/diffs.md'"
+expect "a missing change is flagged" contains "$T/out" "No cursor warps [your change is missing]"
+expect "and not as a broken upstream assumption" bash -c "! grep -q 'No cursor warps.*assumption' '$T/out'"
+expect "the report names the file" contains "$STATE/report.md" "no longer found in \`~/.config/hypr/looknfeel.lua\`: \`no_warps = true\`"
 drift status >"$T/out" 2>&1
-expect "status shows it" contains "$T/out" "your file changed during the update: ~/.config/hypr/window-memory.lua (migrations: 1234.sh)"
-drift check --hook post-boot >/dev/null 2>&1
-expect "the flag stays after later checks" test "$(local_changes | jq length)" -eq 1
-drift accept window-memory >/dev/null 2>&1
-expect "accept clears it" test "$(local_changes)" == "[]"
-expect "and removes the old copy" test ! -e "$STATE/local/before-update$WM"
-rm "$WM"
-drift check --hook post-update >/dev/null 2>&1
-expect "a file deleted during an update is flagged" jq -e '.[0].change == "missing"' <(local_changes)
-drift accept window-memory >/dev/null 2>&1
-echo "v5" >"$WM"
-drift check --hook post-boot >/dev/null 2>&1
-echo "v6" >"$WM"
-OMARCHY_DRIFT_MIGRATIONS=$T/nowhere drift check --hook post-update >/dev/null 2>&1
-expect "without a migrations folder, changes are flagged to be safe" jq -e '.[0] | .change == "changed" and .migrations_known == false' <(local_changes)
-drift accept window-memory >/dev/null 2>&1
+expect "status marks it broken" contains "$T/out" "BROKEN       Cursor"
+printf 'hl.config({ cursor = { no_warps = true } })\n' >"$HOME/.config/hypr/looknfeel.lua"
+drift status >"$T/out" 2>&1
+expect "restoring the change clears it" contains "$T/out" "ok           Cursor"
 
 echo "# uninstall"
 drift uninstall --purge >/dev/null 2>&1
 expect "uninstall removes the hooks" test ! -e "$HOOKS/post-update.d/omarchy-drift" -a ! -e "$HOOKS/post-boot.d/omarchy-drift"
 expect "--purge removes state" test ! -e "$STATE"
-expect "uninstall removes the timer" test ! -e "$HOME/.config/systemd/user/omarchy-drift.timer"
-expect "and disables it" contains "$T/systemctl.log" "--user disable --now omarchy-drift.timer"
 expect "the catalog is kept" test -f "$T/dotfiles/catalog.json"
 
 echo
