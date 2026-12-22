@@ -99,8 +99,11 @@ drift check --hook post-update >"$T/out" 2>&1
 expect "check exits 0" test $? -eq 0
 expect "check says nothing changed" contains "$T/out" "no customized upstream files changed"
 expect "plain text when not in a terminal" bash -c "! grep -q \$'\\e' '$T/out'"
-OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
-expect "rainbow colors when forced" bash -c "grep -q \$'\\e\\[1;38;5;196mO' '$T/out'"
+COLORTERM=truecolor OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
+expect "all clear starts in neon green" bash -c "grep -q \$'\\e\\[1;38;2;120;192;48mO' '$T/out'"
+expect "and ends in the last neon stop" bash -c "grep -q \$'\\e\\[1;38;2;192;232;72m\\.' '$T/out'"
+COLORTERM='' OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
+expect "256-color fallback without truecolor" bash -c "grep -q \$'\\e\\[1;38;5;107mO' '$T/out'"
 NO_COLOR=1 OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
 expect "NO_COLOR wins" bash -c "! grep -q \$'\\e' '$T/out'"
 expect "baseline copies are kept" test -f "$STATE/baseline/shell/plugins/bar/widgets/Tray.qml"
@@ -114,8 +117,10 @@ sed -i 's/omarchy-mode-opened/omarchy-floating-opened/' "$OMARCHY_PATH/default/h
 echo "# changed" >>"$OMARCHY_PATH/bin/omarchy-hook"
 export OMARCHY_DRIFT_NO_NOTIFY=1
 echo '{"agent":"none"}' >"$CONFIG/settings.json"
-drift check --hook post-update --foreground >"$T/out" 2>&1
+COLORTERM=truecolor OMARCHY_DRIFT_COLOR=always drift check --hook post-update --foreground >"$T/out" 2>&1
 expect "check exits 0 with changes" test $? -eq 0
+expect "the alert starts in flame red" bash -c "grep -q \$'\\e\\[1;38;2;160;35;10mO' '$T/out'"
+expect "and ends white-hot" bash -c "grep -q \$'\\e\\[1;38;2;255;241;168m:' '$T/out'"
 expect "the terminal note lists the tray" contains "$T/out" "Tray always expanded (patch applies only with heavy fuzz)"
 expect "the terminal note flags the broken marker" contains "$T/out" "Window memory [an assumption no longer holds]"
 expect "other machines' entries are ignored" bash -c "! grep -q 'Other machine' '$T/out'"
@@ -129,6 +134,8 @@ expect "status marks the changed one" contains "$T/out" "changed      Tray"
 echo "# repeated checks"
 drift check --hook post-update >"$T/out" 2>&1
 expect "a repeat after an update gives a reminder" contains "$T/out" "still need review"
+COLORTERM=truecolor OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
+expect "the reminder is in flame colors" bash -c "grep -q \$'\\e\\[1;38;2;160;35;10mO' '$T/out'"
 drift check --hook post-boot >"$T/out" 2>&1
 expect "a repeat at login is silent" test ! -s "$T/out"
 expect "the repeat is logged" contains "$STATE/log" "[post-boot] drift already reported (2)"

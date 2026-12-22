@@ -121,6 +121,7 @@ cmd_check() {
   [[ $hook == post-boot ]] && say_quiet=true
 
   say() { [[ $say_quiet == true ]] || printf '%s\n' "$*"; }
+  say_in() { [[ $say_quiet == true ]] || gradient "$1" "$2"; }
 
   mkdir -p "$STATE" 2>/dev/null || exit 0
   missing_tool=$(require_tools) || { log "skipped: $missing_tool is missing"; exit 0; }
@@ -138,14 +139,14 @@ cmd_check() {
   if ((count == 0)); then
     log "no drift (Omarchy $version)"
     rm -f "$STATE/pending.json" "$STATE/reported"
-    [[ $hook == post-update ]] && rainbow "Omarchy drift: no customized upstream files changed."
+    [[ $hook == post-update ]] && say_in NEON "Omarchy drift: no customized upstream files changed."
     exit 0
   fi
 
   fingerprint=$(jq -cS . <<<"$result" | sha256sum | cut -d' ' -f1)
   if [[ -f $STATE/reported && $(cat "$STATE/reported") == "$fingerprint" ]]; then
     log "drift already reported ($count)"
-    say "Omarchy drift: $count customized area(s) changed upstream and still need review."
+    say_in FLAME "Omarchy drift: $count customized area(s) changed upstream and still need review."
     say "  See it with: omarchy-drift report"
     exit 0
   fi
@@ -155,7 +156,7 @@ cmd_check() {
   log "drift in $count: $(jq -r '[.[].id] | join(",")' <<<"$result")"
 
   say ""
-  say "Omarchy drift: this update changed upstream code you've customized:"
+  say_in FLAME "Omarchy drift: this update changed upstream code you've customized:"
   while IFS= read -r line; do say "$line"; done < <(jq -r '.[] | "  - \(.title)"
     + (if .patch then " (patch \(.patch))" else "" end)
     + (if (.missing_markers | length) > 0 then " [an assumption no longer holds]" else "" end)

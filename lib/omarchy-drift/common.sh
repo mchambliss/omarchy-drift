@@ -26,12 +26,30 @@ use_color() {
   [[ ${OMARCHY_DRIFT_COLOR:-} == always || -t 1 ]]
 }
 
-rainbow() {
-  local text=$1 i out=""
-  local -a colors=(196 202 208 214 220 226 190 154 118 82 46 48 50 51 45 39 33 27 57 93 129 165 201 199)
-  if ! use_color; then printf '%s\n' "$text"; return; fi
-  for ((i = 0; i < ${#text}; i++)); do
-    out+=$'\e[1;38;5;'"${colors[i * ${#colors[@]} / ${#text}]}m${text:i:1}"
+# Gradient stops: a flame for changes found, neon green for all clear.
+FLAME=(A0230A C1451B D96409 F19916 F8D728 FFF1A8)
+FLAME_256=(124 130 166 208 220 229)
+NEON=(78C030 90C030 A8D830 C0E848)
+NEON_256=(107 107 149 149)
+
+gradient() {
+  local name=$1 text=$2 n=${#2} i pos seg f from to r g b out=""
+  local -n stops=$name fallback=${name}_256
+  local count=${#stops[@]}
+  if ! use_color || ((n == 0)); then printf '%s\n' "$text"; return; fi
+  for ((i = 0; i < n; i++)); do
+    if [[ ${COLORTERM:-} == truecolor || ${COLORTERM:-} == 24bit ]]; then
+      pos=$((n > 1 ? i * 1000 * (count - 1) / (n - 1) : 0))
+      seg=$((pos / 1000)) f=$((pos % 1000))
+      ((seg >= count - 1)) && seg=$((count - 2)) f=1000
+      from=${stops[seg]} to=${stops[seg + 1]}
+      r=$((16#${from:0:2} + (16#${to:0:2} - 16#${from:0:2}) * f / 1000))
+      g=$((16#${from:2:2} + (16#${to:2:2} - 16#${from:2:2}) * f / 1000))
+      b=$((16#${from:4:2} + (16#${to:4:2} - 16#${from:4:2}) * f / 1000))
+      out+=$'\e[1;38;2;'"$r;$g;${b}m${text:i:1}"
+    else
+      out+=$'\e[1;38;5;'"${fallback[i * count / n]}m${text:i:1}"
+    fi
   done
   printf '%s\e[0m\n' "$out"
 }
