@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 
 SUMMARY_PROMPT='You summarize an Omarchy (Arch Linux with Hyprland) update for a user who customized parts of it.
-Below, for each customization, are the reason it exists and what changed upstream since it was made.
+Below, for each customization, are the reason it exists, what changed upstream since it was made, and
+any files belonging to the user that migrations in this update changed or deleted.
 For each customization write exactly one Markdown bullet:
-- **<title>**: <what changed upstream, 1-2 sentences>. Impact: <none, review, or likely broken>, <why, 1 sentence>.
+- **<title>**: <what changed, 1-2 sentences>. Impact: <none, review, or likely broken>, <why, 1 sentence>.
 Only describe changes shown below. No preamble, no closing remarks, no commands, at most 80 words per bullet.'
 
 # The old upstream file: the copy saved at baseline, or, for a patched copy,
@@ -20,6 +21,26 @@ old_copy() {
   patch_file=$CONFIG/$(jq -r '.patch.path' <<<"$entry")
   [[ -f $local_file && -f $patch_file ]] || return 1
   cp "$local_file" "$out" && patch -R -s -f "$out" <"$patch_file" >/dev/null 2>&1
+}
+
+# The user's own files the update's migrations changed or removed, diffed
+# against the copy taken at the check before the update.
+local_input() {
+  local item=$1 file change migrations before
+  while IFS=$'\t' read -r file change migrations; do
+    [[ -n $file ]] || continue
+    if [[ $change == missing ]]; then
+      printf '\nThe user'"'"'s own file %s was deleted during the update (migrations that ran: %s).\n' "$file" "$migrations"
+      continue
+    fi
+    printf '\n### The user'"'"'s own file %s changed during the update (migrations that ran: %s)\n' "$file" "$migrations"
+    before=$(local_dir)/before-update$(expand_home "$file")
+    if [[ -f $before ]]; then
+      diff -u --label "before/$file" --label "after/$file" "$before" "$(expand_home "$file")" | head -n 400
+    else
+      echo "(No copy from before the update was kept, so no diff is available.)"
+    fi
+  done < <(jq -r '.local_changes[]? | "\(.file)\t\(.change)\t\(if .migrations_known then (.migrations | join(", ") | if . == "" then "none" else . end) else "unknown" end)"' <<<"$item")
 }
 
 summary_input() {
@@ -42,23 +63,10 @@ summary_input() {
         echo "(No copy of the old file was kept, so no diff is available.)"
       fi
     done < <(jq -r '.changed_files[]?' <<<"$item")
+    local_input "$item"
     echo
   done < <(jq -c '.items[]' "$pending")
   rm -f "$tmp"
-}
-
-notify() {
-  local headline=$1 body=$2
-  if [[ -n ${OMARCHY_DRIFT_NO_NOTIFY:-} ]]; then
-    log "notification suppressed: $headline | $body"
-  elif command -v omarchy-notification-send >/dev/null &&
-       timeout 10 omarchy-notification-send -g "󰚰" --sticky "$headline" "$body" --exec "$SELF" review >/dev/null 2>&1; then
-    log "notified"
-  elif timeout 10 notify-send -a "omarchy-drift" "$headline" "$body Run: omarchy-drift review" >/dev/null 2>&1; then
-    log "notified with notify-send (no click action)"
-  else
-    log "could not send a notification; report at $STATE/report.md"
-  fi
 }
 
 # Started detached by check. Every agent failure falls back to a plain report,
@@ -103,7 +111,7 @@ cmd_summarize() {
     printf '# Omarchy update review\n\n'
     printf 'Omarchy %s on %s, checked %s.\n\n' "$(jq -r .omarchy_version "$pending")" \
       "$(jq -r .host "$pending")" "$(jq -r .checked_at "$pending")"
-    printf '%s customized area(s) changed upstream. Nothing has been changed on this machine.\n\n' "$count"
+    printf '%s customized area(s) changed. omarchy-drift has changed nothing on this machine.\n\n' "$count"
     if [[ -s $work/ai.md ]]; then
       printf '## Summary (%s)\n\n' "$agent"
       cat "$work/ai.md"
@@ -117,9 +125,14 @@ cmd_summarize() {
       (.changed_files[]? | "  - changed: `\(.)`"),
       (.missing_files[]? | "  - removed or moved: `\(.)`"),
       (.missing_markers[]? | "  - no longer found in `\(.file)`: `\(.contains)`"),
-      (.patch // empty | "  - patch against the new upstream: \(.)")' "$pending"
+      (.patch // empty | "  - patch against the new upstream: \(.)"),
+      (.local_changes[]? | "  - your file \(if .change == "missing" then "was deleted" else "was changed" end) during the update: `\(.file)`"
+        + (if (.migrations | length) > 0 then " (migrations: \(.migrations | join(", ")))" else "" end))' "$pending"
+    if jq -e '[.items[].local_changes[]? | select(.change == "changed")] | length > 0' "$pending" >/dev/null; then
+      printf '\nCopies of your files from before the update are in `%s`.\n' "$(local_dir)/before-update"
+    fi
     printf '\n## Next step\n\nRun `omarchy-drift review`, or give an AI agent this prompt:\n\n> %s\n\n' "$SKILL_PROMPT"
-    printf 'The full upstream diffs are in `%s`.\n' "$STATE/diffs.md"
+    printf 'The full diffs are in `%s`.\n' "$STATE/diffs.md"
   } >"$STATE/report.md.tmp" && mv -f "$STATE/report.md.tmp" "$STATE/report.md"
   cp -f "$work/diffs.md" "$STATE/diffs.md" 2>/dev/null
 

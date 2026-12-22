@@ -6,7 +6,8 @@ You clone a shell plugin, override a Hyprland default, or build on an Omarchy
 script. Then `omarchy update` changes the upstream code underneath it, and
 your customization quietly breaks or goes stale. omarchy-drift keeps a catalog
 of what you've customized and what upstream code each change depends on. After
-every update (and at login) it checks that code, and when something changed:
+every update (and at login) it checks that code, and your own files the
+update's migrations may have rewritten. When something changed:
 
 1. It prints a note in the update terminal.
 2. It asks an AI agent of your choice (Claude Code, Codex or Antigravity) to
@@ -31,6 +32,25 @@ It never changes anything on its own.
 - Each change is announced once. Later updates remind you in the terminal; logins
   stay silent.
 
+## Even if Omarchy's hooks stop working
+
+A big Omarchy release could change how hooks run, and a check that never runs
+looks just like "nothing changed". So omarchy-drift doesn't rely on the hooks
+alone: a systemd user timer runs the same check hourly and 15 minutes after
+boot. If Omarchy's version changes without the post-update hook having run, it
+sends a one-time alert, and `omarchy-drift doctor` shows it too. The timer
+skips any run that would land in the middle of an update.
+
+## Your own files
+
+Updates sometimes run migrations that rewrite files in `~/.config`. Every real
+file listed in a customization's `files` is watched: each check keeps its hash
+and a copy. If one changes or disappears during an update in which Omarchy ran
+migrations, it's flagged (with the migrations that ran) and the version from
+before the update is kept in `~/.local/state/omarchy-drift/local/before-update/`
+so you can compare or restore it. Changes seen at login or by the timer are
+taken to be your own edits. Flags stay until `omarchy-drift accept`.
+
 ## Install
 
 ```sh
@@ -41,7 +61,8 @@ cd omarchy-drift
 
 This installs `omarchy-drift` into `~/.local/bin`, creates
 `~/.config/omarchy-drift/` with an empty catalog and settings, and adds
-`post-update` and `post-boot` hooks in `~/.config/omarchy/hooks/`.
+`post-update` and `post-boot` hooks in `~/.config/omarchy/hooks/`, and an
+hourly `omarchy-drift.timer` in `~/.config/systemd/user/`.
 Use `./install.sh --link` to run from the checkout so `git pull` updates it.
 `omarchy-drift doctor` checks that everything works, including the agent.
 
@@ -122,7 +143,7 @@ suite (`tests/run.sh`) runs entirely in a temporary home with fake agents.
 ## Uninstall
 
 ```sh
-./install.sh --uninstall   # removes hooks and files; keeps your catalog
+./install.sh --uninstall   # removes hooks, timer and files; keeps your catalog
 ```
 
 ## License

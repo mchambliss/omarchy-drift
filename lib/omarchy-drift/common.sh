@@ -119,6 +119,23 @@ write_catalog() {
   cat "$tmp" >"$CATALOG" && rm -f "$tmp"
 }
 
+# The click opens a review session unless the third argument is "none".
+notify() {
+  local headline=$1 body=$2 action=${3:-review}
+  local -a click=(--exec "$SELF" review)
+  [[ $action == none ]] && click=()
+  if [[ -n ${OMARCHY_DRIFT_NO_NOTIFY:-} ]]; then
+    log "notification suppressed: $headline | $body"
+  elif command -v omarchy-notification-send >/dev/null &&
+       timeout 10 omarchy-notification-send -g "󰚰" --sticky "$headline" "$body" "${click[@]}" >/dev/null 2>&1; then
+    log "notified"
+  elif timeout 10 notify-send -a "omarchy-drift" "$headline" "$body" >/dev/null 2>&1; then
+    log "notified with notify-send (no click action)"
+  else
+    log "could not send a notification: $headline"
+  fi
+}
+
 empty_catalog() {
   jq -n --arg v "$(omarchy_version)" --arg hv "$(hyprland_version)" --arg d "$(date +%F)" '{
     schema: 1,

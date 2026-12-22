@@ -17,7 +17,8 @@ user's go-ahead. Reviewing only reads.
 
 - Catalog: `~/.config/omarchy-drift/catalog.json` (or `$OMARCHY_DRIFT_CONFIG/catalog.json`).
   Each entry has `id`, `title`, `why`, optional `hosts` (absent means every
-  machine), `files` (the user's files holding the change), `upstream.files`
+  machine), `files` (the user's files holding the change; real files in it are
+  watched for changes made by an update's migrations), `upstream.files`
   (Omarchy files it overrides or relies on, with their sha256 at baseline;
   paths are relative to `$OMARCHY_PATH`, normally `/usr/share/omarchy`, unless
   absolute), `upstream.markers` (text that must stay in an upstream file, or a
@@ -28,14 +29,18 @@ user's go-ahead. Reviewing only reads.
   file it points to and tell the user to commit there.
 - State: `~/.local/state/omarchy-drift/`: `report.md` (the last report, with an
   AI summary if one was available), `diffs.md` (full upstream diffs),
-  `baseline/` (each upstream file as it was at baseline), `log`.
+  `baseline/` (each upstream file as it was at baseline), `local/before-update/`
+  (the user's files as they were before an update changed them, at their full
+  path), `log`.
 
 ## Review
 
 1. **Start from the facts.** Read `report.md` and `diffs.md` if they exist, and
    run `omarchy-drift status`. `omarchy-drift status --json` gives, per
    affected customization, the changed and missing upstream files, the markers
-   no longer found, and whether its patch still applies.
+   no longer found, whether its patch still applies, and `local_changes`: the
+   user's own files that changed or disappeared during the update, with the
+   migrations that ran.
 
 2. **Understand each change.** For a changed file, diff the copy in
    `~/.local/state/omarchy-drift/baseline/<path>` against the current file. If
@@ -44,6 +49,10 @@ user's go-ahead. Reviewing only reads.
    versions in https://github.com/omacom/omarchy for that path. Decide
    whether the change touches what the customization relies on, and whether
    upstream now does the same thing itself.
+   For a flagged file of the user's, diff
+   `~/.local/state/omarchy-drift/local/before-update/<full path>` against the
+   current file, and read the migrations that ran
+   (`$OMARCHY_PATH/migrations/<name>`) to see what they meant to do.
 
 3. **Check the live state.** Run each entry's `checks`. Checks written as
    instructions (open a window, click something) are for the user: list them.
@@ -60,7 +69,9 @@ user's go-ahead. Reviewing only reads.
    For each item that isn't `ok`, offer: **re-apply on the new upstream**
    (back up first; for a patched copy, re-copy the new upstream file and apply
    the patch, or port the change by hand), **go back to upstream** (follow
-   `revert`), or **leave it**.
+   `revert`), or **leave it**. For a user file a migration changed, also offer
+   **restore it** from `local/before-update/`, merging in what the migration
+   meant to add if that still matters.
 
 ## After changes
 
