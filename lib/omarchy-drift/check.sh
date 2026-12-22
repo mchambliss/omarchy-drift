@@ -138,7 +138,7 @@ cmd_check() {
   if ((count == 0)); then
     log "no drift (Omarchy $version)"
     rm -f "$STATE/pending.json" "$STATE/reported"
-    [[ $hook == post-update ]] && say "Omarchy drift: no customized upstream files changed."
+    [[ $hook == post-update ]] && rainbow "Omarchy drift: no customized upstream files changed."
     exit 0
   fi
 

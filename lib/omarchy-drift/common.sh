@@ -21,6 +21,21 @@ die() {
   exit 1
 }
 
+use_color() {
+  [[ -z ${NO_COLOR:-} && ${TERM:-} != dumb ]] || return 1
+  [[ ${OMARCHY_DRIFT_COLOR:-} == always || -t 1 ]]
+}
+
+rainbow() {
+  local text=$1 i out=""
+  local -a colors=(196 202 208 214 220 226 190 154 118 82 46 48 50 51 45 39 33 27 57 93 129 165 201 199)
+  if ! use_color; then printf '%s\n' "$text"; return; fi
+  for ((i = 0; i < ${#text}; i++)); do
+    out+=$'\e[1;38;5;'"${colors[i * ${#colors[@]} / ${#text}]}m${text:i:1}"
+  done
+  printf '%s\e[0m\n' "$out"
+}
+
 # shellcheck disable=SC2088  # These match and print a literal ~.
 expand_home() {
   case $1 in

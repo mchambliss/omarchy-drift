@@ -98,6 +98,11 @@ echo "# check, no changes"
 drift check --hook post-update >"$T/out" 2>&1
 expect "check exits 0" test $? -eq 0
 expect "check says nothing changed" contains "$T/out" "no customized upstream files changed"
+expect "plain text when not in a terminal" bash -c "! grep -q \$'\\e' '$T/out'"
+OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
+expect "rainbow colors when forced" bash -c "grep -q \$'\\e\\[1;38;5;196mO' '$T/out'"
+NO_COLOR=1 OMARCHY_DRIFT_COLOR=always drift check --hook post-update >"$T/out" 2>&1
+expect "NO_COLOR wins" bash -c "! grep -q \$'\\e' '$T/out'"
 expect "baseline copies are kept" test -f "$STATE/baseline/shell/plugins/bar/widgets/Tray.qml"
 drift status >"$T/out" 2>&1
 expect "status shows ok" contains "$T/out" "ok           Tray"
