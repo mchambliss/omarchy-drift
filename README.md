@@ -6,6 +6,8 @@
 
 Know when an Omarchy update changes something you've customized.
 
+## TL;DR
+
 **Problem**: Are your Omarchy customizations breaking, becoming obsolete, or
 causing other problems when you run updates? omarchy-drift runs a quick check
 after every update (via Omarchy's post-update hook), comparing the new upstream
@@ -15,6 +17,8 @@ notification, offers to help you fix it.
 
 **Note**: This has been slopped together, but it seems to work great so far. It
 might miss changes, but it should never break anything.
+
+## The workflow
 
 You clone a shell plugin, override a Hyprland default, or build on an Omarchy
 script. Then `omarchy update` changes the upstream code underneath it, and
@@ -30,7 +34,7 @@ every update (and at login) it checks that code, and when something changed:
 
 It never changes anything on its own.
 
-> Unofficial: not part of or endorsed by the Omarchy project.
+_Unofficial: not part of or endorsed by the Omarchy project._
 
 ## Built not to break your update
 
